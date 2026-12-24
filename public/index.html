@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PZEM-004T Power Monitor</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -12,30 +13,92 @@
       color: #f8fafc;
       min-height: 100vh;
       display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 20px;
     }
-    .container {
-      width: 100%;
-      max-width: 600px;
+
+    /* แถบเมนูด้านซ้าย (Sidebar) */
+    .sidebar {
+      width: 240px;
       background: #1e293b;
-      border-radius: 16px;
-      padding: 24px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      border-right: 1px solid #334155;
+      padding: 24px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .brand {
+      font-size: 1.2rem;
+      font-weight: bold;
+      color: #38bdf8;
+      margin-bottom: 28px;
+      padding-left: 8px;
+    }
+    .menu {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .menu-btn {
+      width: 100%;
+      padding: 12px 14px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .menu-btn:hover {
+      background: #334155;
+      color: #f8fafc;
+    }
+    .menu-btn.active {
+      background: #0284c7;
+      color: #ffffff;
+      font-weight: 600;
+    }
+    .reset-btn {
+      width: 100%;
+      padding: 12px 14px;
+      border: 1px solid #ef4444;
+      border-radius: 10px;
+      background: rgba(239, 68, 68, 0.12);
+      color: #f87171;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .reset-btn:hover {
+      background: #ef4444;
+      color: #ffffff;
+    }
+
+    /* พื้นที่แสดงผลหลัก */
+    .main {
+      flex: 1;
+      padding: 28px;
+      overflow-y: auto;
     }
     .header {
-      text-align: center;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
       margin-bottom: 24px;
     }
     .header h1 {
-      font-size: 1.5rem;
-      margin-bottom: 8px;
-      color: #38bdf8;
+      font-size: 1.4rem;
+      color: #f8fafc;
     }
     .status-badge {
-      display: inline-block;
-      padding: 4px 12px;
+      padding: 6px 14px;
       border-radius: 999px;
       font-size: 0.85rem;
       background: #334155;
@@ -45,83 +108,268 @@
       background: rgba(34, 197, 94, 0.2);
       color: #4ade80;
     }
+
+    /* ส่วนแสดงตัวเลข */
     .grid {
       display: grid;
-      grid-template-columns: repeat(2, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 16px;
     }
     .card {
-      background: #0f172a;
-      padding: 18px;
-      border-radius: 12px;
+      background: #1e293b;
+      padding: 22px;
+      border-radius: 14px;
       border: 1px solid #334155;
       text-align: center;
     }
     .card .label {
       font-size: 0.9rem;
       color: #94a3b8;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .card .value {
-      font-size: 1.8rem;
+      font-size: 2rem;
       font-weight: bold;
       color: #f8fafc;
     }
     .card .unit {
-      font-size: 0.95rem;
+      font-size: 1rem;
       color: #38bdf8;
       margin-left: 4px;
     }
+
+    /* ส่วนแสดงกราฟ */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+    .chart-card {
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 14px;
+      border: 1px solid #334155;
+    }
+    .chart-card h3 {
+      font-size: 1rem;
+      color: #cbd5e1;
+      margin-bottom: 12px;
+    }
+    .chart-wrapper {
+      position: relative;
+      height: 260px;
+      width: 100%;
+    }
+
+    .hidden { display: none; }
+
     .footer {
-      margin-top: 20px;
-      text-align: center;
+      margin-top: 24px;
       font-size: 0.85rem;
       color: #94a3b8;
-      line-height: 1.6;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* รองรับจอมือถือ */
+    @media (max-width: 768px) {
+      body { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid #334155;
+        gap: 12px;
+      }
+      .menu { flex-direction: row; }
+      .brand { margin-bottom: 4px; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
+  <!-- แถบเมนูด้านซ้าย -->
+  <aside class="sidebar">
+    <div>
+      <div class="brand">⚡ PZEM Monitor</div>
+      <nav class="menu">
+        <button class="menu-btn active" id="btn-numbers" onclick="switchView('numbers')">
+          🔢 แสดงเป็นตัวเลข
+        </button>
+        <button class="menu-btn" id="btn-charts" onclick="switchView('charts')">
+          📈 แสดงเป็นกราฟ
+        </button>
+      </nav>
+    </div>
+
+    <button class="reset-btn" onclick="resetData()">
+      🗑️ Reset ล้างข้อมูล
+    </button>
+  </aside>
+
+  <!-- พื้นที่เนื้อหาหลัก -->
+  <main class="main">
     <div class="header">
-      <h1>⚡ PZEM-004T Power Monitor</h1>
+      <h1 id="page-title">ข้อมูลตัวเลข (Real-time)</h1>
       <span id="status" class="status-badge">กำลังเชื่อมต่อ...</span>
     </div>
 
-    <div class="grid">
-      <div class="card">
-        <div class="label">แรงดันไฟฟ้า (Voltage)</div>
-        <div><span class="value" id="voltage">0.0</span><span class="unit">V</span></div>
+    <!-- มุมมองที่ 1: ตัวเลข -->
+    <section id="view-numbers">
+      <div class="grid">
+        <div class="card">
+          <div class="label">แรงดันไฟฟ้า (Voltage)</div>
+          <div><span class="value" id="voltage">0.0</span><span class="unit">V</span></div>
+        </div>
+        <div class="card">
+          <div class="label">กระแสไฟฟ้า (Current)</div>
+          <div><span class="value" id="current">0.00</span><span class="unit">A</span></div>
+        </div>
+        <div class="card">
+          <div class="label">กำลังไฟฟ้า (Power)</div>
+          <div><span class="value" id="power">0.0</span><span class="unit">W</span></div>
+        </div>
+        <div class="card">
+          <div class="label">พลังงานสะสม (Energy)</div>
+          <div><span class="value" id="energy">0.000</span><span class="unit">kWh</span></div>
+        </div>
+        <div class="card">
+          <div class="label">ความถี่ (Frequency)</div>
+          <div><span class="value" id="frequency">0.0</span><span class="unit">Hz</span></div>
+        </div>
+        <div class="card">
+          <div class="label">Power Factor (PF)</div>
+          <div><span class="value" id="pf">0.00</span></div>
+        </div>
       </div>
-      <div class="card">
-        <div class="label">กระแสไฟฟ้า (Current)</div>
-        <div><span class="value" id="current">0.00</span><span class="unit">A</span></div>
+    </section>
+
+    <!-- มุมมองที่ 2: กราฟ -->
+    <section id="view-charts" class="hidden">
+      <div class="chart-grid">
+        <div class="chart-card">
+          <h3>กำลังไฟฟ้า - Power (W)</h3>
+          <div class="chart-wrapper">
+            <canvas id="powerChart"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <h3>แรงดันไฟฟ้า - Voltage (V) &amp; กระแสไฟฟ้า - Current (A)</h3>
+          <div class="chart-wrapper">
+            <canvas id="vcChart"></canvas>
+          </div>
+        </div>
       </div>
-      <div class="card">
-        <div class="label">กำลังไฟฟ้า (Power)</div>
-        <div><span class="value" id="power">0.0</span><span class="unit">W</span></div>
-      </div>
-      <div class="card">
-        <div class="label">พลังงานสะสม (Energy)</div>
-        <div><span class="value" id="energy">0.000</span><span class="unit">kWh</span></div>
-      </div>
-      <div class="card">
-        <div class="label">ความถี่ (Frequency)</div>
-        <div><span class="value" id="frequency">0.0</span><span class="unit">Hz</span></div>
-      </div>
-      <div class="card">
-        <div class="label">Power Factor (PF)</div>
-        <div><span class="value" id="pf">0.00</span></div>
-      </div>
-    </div>
+    </section>
 
     <div class="footer">
       <div>เครือข่าย Wi-Fi: <strong id="ssid">-</strong></div>
       <div>อัปเดตล่าสุด: <span id="time">-</span></div>
     </div>
-  </div>
+  </main>
 
   <script>
+    // สลับหน้าแสดงผล ตัวเลข / กราฟ
+    function switchView(view) {
+      const numbersView = document.getElementById('view-numbers');
+      const chartsView = document.getElementById('view-charts');
+      const btnNumbers = document.getElementById('btn-numbers');
+      const btnCharts = document.getElementById('btn-charts');
+      const title = document.getElementById('page-title');
+
+      if (view === 'numbers') {
+        numbersView.classList.remove('hidden');
+        chartsView.classList.add('hidden');
+        btnNumbers.classList.add('active');
+        btnCharts.classList.remove('active');
+        title.innerText = 'ข้อมูลตัวเลข (Real-time)';
+      } else {
+        numbersView.classList.add('hidden');
+        chartsView.classList.remove('hidden');
+        btnNumbers.classList.remove('active');
+        btnCharts.classList.add('active');
+        title.innerText = 'กราฟแสดงผลย้อนหลัง (30 ค่าล่าสุด)';
+        powerChart.resize();
+        vcChart.resize();
+      }
+    }
+
+    // ตั้งค่ากราฟ Power
+    const powerChart = new Chart(document.getElementById('powerChart'), {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Power (W)',
+          data: [],
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56, 189, 248, 0.15)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: { legend: { labels: { color: '#cbd5e1' } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+          y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' }, beginAtZero: true }
+        }
+      }
+    });
+
+    // ตั้งค่ากราฟ Voltage & Current
+    const vcChart = new Chart(document.getElementById('vcChart'), {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: 'Voltage (V)',
+            data: [],
+            borderColor: '#facc15',
+            borderWidth: 2,
+            tension: 0.3,
+            yAxisID: 'y'
+          },
+          {
+            label: 'Current (A)',
+            data: [],
+            borderColor: '#4ade80',
+            borderWidth: 2,
+            tension: 0.3,
+            yAxisID: 'y1'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: { legend: { labels: { color: '#cbd5e1' } } },
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+          y: {
+            type: 'linear',
+            position: 'left',
+            ticks: { color: '#facc15' },
+            grid: { color: '#334155' }
+          },
+          y1: {
+            type: 'linear',
+            position: 'right',
+            ticks: { color: '#4ade80' },
+            grid: { drawOnChartArea: false },
+            beginAtZero: true
+          }
+        }
+      }
+    });
+
+    // ดึงข้อมูลจาก Server
     async function fetchData() {
       try {
         const res = await fetch('/api/data');
@@ -137,18 +385,53 @@
         document.getElementById('ssid').innerText = data.ssid || '-';
         document.getElementById('time').innerText = data.updatedAt || '-';
 
+        // อัปเดตสถานะออนไลน์/ออฟไลน์
         const statusEl = document.getElementById('status');
-        statusEl.innerText = 'ออนไลน์';
-        statusEl.classList.add('online');
+        if (data.isOnline) {
+          statusEl.innerText = 'ออนไลน์';
+          statusEl.classList.add('online');
+        } else {
+          statusEl.innerText = 'ออฟไลน์ / รอข้อมูล';
+          statusEl.classList.remove('online');
+        }
+
+        // อัปเดตกราฟ
+        const history = data.history || [];
+        const labels = history.map(item => item.time);
+
+        powerChart.data.labels = labels;
+        powerChart.data.datasets[0].data = history.map(item => item.power);
+        powerChart.update();
+
+        vcChart.data.labels = labels;
+        vcChart.data.datasets[0].data = history.map(item => item.voltage);
+        vcChart.data.datasets[1].data = history.map(item => item.current);
+        vcChart.update();
       } catch (err) {
         const statusEl = document.getElementById('status');
-        statusEl.innerText = 'ออฟไลน์ / รอข้อมูล';
+        statusEl.innerText = 'เชื่อมต่อ Server ไม่ได้';
         statusEl.classList.remove('online');
       }
     }
 
+    // ฟังก์ชันปุ่ม Reset
+    async function resetData() {
+      const ok = confirm('ต้องการลบข้อมูลและประวัติกราฟทั้งหมดใช่หรือไม่?');
+      if (!ok) return;
+
+      try {
+        const res = await fetch('/api/reset', { method: 'POST' });
+        if (res.ok) {
+          await fetchData();
+          alert('ล้างข้อมูลเรียบร้อยแล้ว');
+        }
+      } catch (err) {
+        alert('เกิดข้อผิดพลาดในการล้างข้อมูล');
+      }
+    }
+
     fetchData();
-    setInterval(fetchData, 2000); // ดึงข้อมูลใหม่ทุก 2 วินาที
+    setInterval(fetchData, 2000);
   </script>
 </body>
 </html>
