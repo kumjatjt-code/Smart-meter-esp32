@@ -1,42 +1,87 @@
 const express = require('express');
-const path = require('path');
+const cors = require('cors');
 const app = express();
-const PORT = process.env.PORT || 3000;
 
-app.use(express.urlencoded({ extended: true }));
+app.use(cors());
 app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
 
-let sensorHistory = [];
+// ตัวแปรเก็บค่าล่าสุด (เก็บใน Memory)
+let latestData = {
+  voltage: 0,
+  current: 0,
+  power: 0,
+  energy: 0,
+  frequency: 0,
+  pf: 0,
+  updatedAt: "ยังไม่มีข้อมูล"
+};
 
-app.post('/api/pm25', (req, res) => {
-    const pm25_ug = parseFloat(req.body.pm25_ug);
-    const pm25_percent = parseFloat(req.body.pm25_percent);
-    const temp = parseFloat(req.body.temp);
-    const hum = parseFloat(req.body.hum);
-
-    const newData = {
-        time: new Date().toLocaleTimeString('th-TH'),
-        pm25_ug: isNaN(pm25_ug) ? 0 : pm25_ug,
-        pm25_percent: isNaN(pm25_percent) ? 0 : pm25_percent,
-        temp: isNaN(temp) ? 0 : temp,
-        hum: isNaN(hum) ? 0 : hum
-    };
-
-    sensorHistory.push(newData);
-    if (sensorHistory.length > 50) sensorHistory.shift();
-
-    console.log(`[${newData.time}] PM2.5: ${newData.pm25_ug} ug/m³ | Temp: ${newData.temp}°C | Hum: ${newData.hum}%`);
-    res.status(200).send('Success');
+// Route สำหรับให้ ESP32 ส่งข้อมูลเข้ามา (POST)
+app.post('/api/data', (req, res) => {
+  latestData = {
+    voltage: req.body.voltage,
+    current: req.body.current,
+    power: req.body.power,
+    energy: req.body.energy,
+    frequency: req.body.frequency,
+    pf: req.body.pf,
+    updatedAt: new Date().toLocaleString('th-TH', { timeZone: 'Asia/Bangkok' })
+  };
+  console.log('Data received:', latestData);
+  res.json({ status: 'ok', message: 'Data saved' });
 });
 
-app.get('/api/pm25/history', (req, res) => {
-    res.json(sensorHistory);
+// Route สำหรับดึงข้อมูลไปแสดงผล (GET)
+app.get('/api/data', (req, res) => {
+  res.json(latestData);
 });
 
-app.listen(PORT, () => {
-    console.log(`=================================`);
-    console.log(`Server started on port ${PORT}`);
-    console.log(`Dashboard: http://localhost:${PORT}`);
-    console.log(`=================================`);
+// หน้าเว็บ Dashboard อย่างง่าย
+app.get('/', (req, res) => {
+  res.send(`
+    <!DOCTYPE html>
+    <html lang="th">
+    <head>
+      <meta charset="UTF-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <title>PZEM-004T Power Monitor</title>
+      <style>
+        body { font-family: sans-serif; text-align: center; background: #f4f4f9; padding: 20px; }
+        .card { background: white; padding: 20px; border-radius: 10px; max-width: 400px; margin: auto; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        .value { font-size: 1.5em; font-weight: bold; color: #007bff; }
+        p { font-size: 1.1em; border-bottom: 1px solid #eee; padding-bottom: 8px; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <h2>⚡ PZEM-004T Monitor</h2>
+        <p>Voltage: <span class="value" id="v">0</span> V</p>
+        <p>Current: <span class="value" id="c">0</span> A</p>
+        <p>Power: <span class="value" id="p">0</span> W</p>
+        <p>Energy: <span class="value" id="e">0</span> kWh</p>
+        <p>Frequency: <span class="value" id="f">0</span> Hz</p>
+        <p>PF: <span class="value" id="pf">0</span></p>
+        <small>อัปเดตล่าสุด: <span id="time">-</span></small>
+      </div>
+      <script>
+        async function fetchData() {
+          const res = await fetch('/api/data');
+          const data = await res.json();
+          document.getElementById('v').innerText = data.voltage;
+          document.getElementById('c').innerText = data.current;
+          document.getElementById('p').innerText = data.power;
+          document.getElementById('e').innerText = data.energy;
+          document.getElementById('f').innerText = data.frequency;
+          document.getElementById('pf').innerText = data.pf;
+          document.getElementById('time').innerText = data.updatedAt;
+        }
+        setInterval(fetchData, 2000); // ดึงข้อมูลใหม่ทุก 2 วินาที
+        fetchData();
+      </script>
+    </body>
+    </html>
+  `);
 });
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(\`Server running on port \${PORT}\`));
