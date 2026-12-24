@@ -88,11 +88,12 @@ app.post('/api/reset', (req, res) => {
   res.status(200).json({ status: 'ok', message: 'Data reset successfully' });
 });
 
-// 4. หน้าเว็บหลัก
+// 4. หน้าเว็บหลัก (ส่งไฟล์ index.html)
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
+// Health Check Endpoint สำหรับ Render
 app.get('/health', (req, res) => {
   res.status(200).send('OK');
 });
