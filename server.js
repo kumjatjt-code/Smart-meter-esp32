@@ -6,7 +6,7 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
-app.use(express.static(__dirname));
+app.use(express.static(path.join(__dirname, 'public')));
 
 const MAX_HISTORY = 30; // เก็บประวัติย้อนหลัง 30 ค่าสำหรับวาดกราฟ
 
@@ -90,7 +90,7 @@ app.post('/api/reset', (req, res) => {
 
 // 4. หน้าเว็บหลัก (ส่งไฟล์ index.html)
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
 // Health Check Endpoint สำหรับ Render
